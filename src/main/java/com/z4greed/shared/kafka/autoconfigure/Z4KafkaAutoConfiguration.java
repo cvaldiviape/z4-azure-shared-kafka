@@ -56,10 +56,7 @@ public class Z4KafkaAutoConfiguration {
     // El productor es app.kafka.producer-name o, si no se define, spring.application.name.
     @Bean
     @ConditionalOnMissingBean
-    public IntegrationEventFactory integrationEventFactory(
-            ObjectMapper mapper,
-            Z4KafkaProperties kafkaProperties,
-            @Value("${spring.application.name}") String applicationName) {
+    public IntegrationEventFactory integrationEventFactory(ObjectMapper mapper, Z4KafkaProperties kafkaProperties, @Value("${spring.application.name}") String applicationName) {
         String producerName = Objects.requireNonNullElse(kafkaProperties.producerName(), applicationName);
         return new IntegrationEventFactory(mapper, producerName);
     }
@@ -122,11 +119,7 @@ public class Z4KafkaAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     @ConditionalOnProperty(prefix = "app.kafka.outbox", name = "enabled", havingValue = "true", matchIfMissing = true)
-    public OutboxRelay outboxRelay(
-            OutboxEventStore outboxEventStore,
-            OutboxKafkaSender outboxKafkaSender,
-            PlatformTransactionManager transactionManager,
-            Z4KafkaProperties kafkaProperties) {
+    public OutboxRelay outboxRelay(OutboxEventStore outboxEventStore, OutboxKafkaSender outboxKafkaSender, PlatformTransactionManager transactionManager, Z4KafkaProperties kafkaProperties) {
         return new OutboxRelay(outboxEventStore, outboxKafkaSender, new TransactionTemplate(transactionManager), kafkaProperties.outbox().batchSize());
     }
 
