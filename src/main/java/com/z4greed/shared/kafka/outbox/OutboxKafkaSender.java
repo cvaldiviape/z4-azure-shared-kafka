@@ -18,10 +18,11 @@ public class OutboxKafkaSender {
 
     // send() publica de forma asíncrona; get() espera el ACK o el timeout.
     public void sendAndWait(PendingOutboxEvent event) {
+        String topic = event.topic();
+        String eventKey = event.eventKey();
+        String payload = event.payload();
         try {
-            this.kafkaTemplate
-                    .send(event.topic(), event.eventKey(), event.payload())
-                    .get(this.sendTimeoutMilliseconds, TimeUnit.MILLISECONDS);
+            this.kafkaTemplate.send(topic, eventKey, payload).get(this.sendTimeoutMilliseconds, TimeUnit.MILLISECONDS);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new RetryableKafkaException("Kafka publication was interrupted", exception);

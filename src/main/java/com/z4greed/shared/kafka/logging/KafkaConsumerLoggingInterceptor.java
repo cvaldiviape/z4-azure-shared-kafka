@@ -24,7 +24,8 @@ public class KafkaConsumerLoggingInterceptor implements RecordInterceptor<Object
 
     @Override
     public void success(ConsumerRecord<Object, Object> consumerRecord, Consumer<Object, Object> consumer) {
-        EventLogFields fields = EventLogFields.from(consumerRecord.value(), this.mapper);
+        Object rawEvent = consumerRecord.value();
+        EventLogFields fields = EventLogFields.from(rawEvent, this.mapper);
         log.info("action=event_consumed topic={} partition={} offset={} eventType={} eventId={} correlationId={} orderId={}",
                 consumerRecord.topic(), consumerRecord.partition(), consumerRecord.offset(),
                 fields.eventType(), fields.eventId(), fields.correlationId(), fields.orderId());
@@ -32,7 +33,8 @@ public class KafkaConsumerLoggingInterceptor implements RecordInterceptor<Object
 
     @Override
     public void failure(ConsumerRecord<Object, Object> consumerRecord, Exception exception, Consumer<Object, Object> consumer) {
-        EventLogFields fields = EventLogFields.from(consumerRecord.value(), this.mapper);
+        Object rawEvent = consumerRecord.value();
+        EventLogFields fields = EventLogFields.from(rawEvent, this.mapper);
         log.error("action=event_failed topic={} partition={} offset={} eventType={} eventId={} correlationId={} orderId={} exceptionType={}",
                 consumerRecord.topic(), consumerRecord.partition(), consumerRecord.offset(),
                 fields.eventType(), fields.eventId(), fields.correlationId(), fields.orderId(),

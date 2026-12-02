@@ -18,14 +18,12 @@ public class OutboxEventService {
 
     // La key del mensaje es el aggregateId (id del pedido): todos los eventos de un pedido van a la misma partición, en orden.
     public void enqueue(String topic, IntegrationEventDto event) {
-        this.outboxEventStore.insertPending(
-                event.eventId(),
-                event.aggregateId(),
-                event.correlationId(),
-                event.eventType(),
-                topic,
-                event.aggregateId(),
-                this.serialize(event));
+        String eventId = event.eventId();
+        String aggregateId = event.aggregateId();
+        String correlationId = event.correlationId();
+        String eventType = event.eventType();
+        String payload = this.serialize(event);
+        this.outboxEventStore.insertPending(eventId, aggregateId, correlationId, eventType, topic, aggregateId, payload);
     }
 
     private String serialize(IntegrationEventDto event) {

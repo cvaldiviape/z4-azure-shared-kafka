@@ -33,11 +33,12 @@ public class OutboxRelay {
 
     // El intento fallido queda en outbox_events (attempts, last_error); el error, en el log de KafkaProducerLoggingListener.
     private void publish(PendingOutboxEvent event) {
+        String eventId = event.eventId();
         try {
             this.outboxKafkaSender.sendAndWait(event);
-            this.outboxEventStore.markPublished(event.eventId());
+            this.outboxEventStore.markPublished(eventId);
         } catch (RuntimeException exception) {
-            this.outboxEventStore.registerFailedAttempt(event.eventId(), exception);
+            this.outboxEventStore.registerFailedAttempt(eventId, exception);
         }
     }
 }

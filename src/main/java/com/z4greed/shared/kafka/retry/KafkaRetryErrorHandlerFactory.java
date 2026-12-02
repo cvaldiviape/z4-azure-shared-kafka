@@ -22,18 +22,19 @@ public final class KafkaRetryErrorHandlerFactory {
     }
 
     public static DefaultErrorHandler create(KafkaOperations<?, ?> kafkaOperations, Z4KafkaProperties.Retry retry) {
-        long maxRetries = Math.max(retry.maxAttempts() - 1L, 0L);
-        DefaultErrorHandler errorHandler = new DefaultErrorHandler(
-                deadLetterRecoverer(kafkaOperations),
-                new FixedBackOff(retry.intervalMilliseconds(), maxRetries));
+        long maxAttempts = retry.maxAttempts();
+        long maxRetries = Math.max(maxAttempts - 1L, 0L);
+        long intervalMilliseconds = retry.intervalMilliseconds();
+        DeadLetterPublishingRecoverer recoverer = deadLetterRecoverer(kafkaOperations);
+        FixedBackOff backOff = new FixedBackOff(intervalMilliseconds, maxRetries);
+        DefaultErrorHandler errorHandler = new DefaultErrorHandler(recoverer, backOff);
 
         errorHandler.defaultFalse();
         errorHandler.addRetryableExceptions(
                 RetryableKafkaException.class,
                 TransientDataAccessException.class,
                 RecoverableDataAccessException.class);
-        errorHandler.setRetryListeners((consumerRecord, exception, deliveryAttempt) ->
-                logRetryAttempt(consumerRecord, exception, deliveryAttempt, retry.maxAttempts()));
+        errorHandler.setRetryListeners((consumerRecord, exception, deliveryAttempt) -> logRetryAttempt(consumerRecord, exception, deliveryAttempt, maxAttempts));
         return errorHandler;
     }
 
@@ -47,11 +48,13 @@ public final class KafkaRetryErrorHandlerFactory {
 
     // El DLT es el topic de origen + "-dlt", en la misma partición.
     private static TopicPartition resolveDeadLetterDestination(ConsumerRecord<?, ?> consumerRecord, Exception exception) {
-        String deadLetterTopic = DeadLetterTopics.of(consumerRecord.topic());
+        String sourceTopic = consumerRecord.topic();
+        int partition = consumerRecord.partition();
+        String deadLetterTopic = DeadLetterTopics.of(sourceTopic);
         log.error("action=event_sent_to_dlt sourceTopic={} topic={} partition={} offset={} key={} exceptionType={} errorMessage=\"{}\"",
-                consumerRecord.topic(), deadLetterTopic, consumerRecord.partition(), consumerRecord.offset(), consumerRecord.key(),
+                sourceTopic, deadLetterTopic, partition, consumerRecord.offset(), consumerRecord.key(),
                 exception.getClass().getSimpleName(), exception.getMessage());
-        return new TopicPartition(deadLetterTopic, consumerRecord.partition());
+        return new TopicPartition(deadLetterTopic, partition);
     }
 
     private static void logRetryAttempt(ConsumerRecord<?, ?> consumerRecord, Exception exception, int deliveryAttempt, long maxAttempts) {

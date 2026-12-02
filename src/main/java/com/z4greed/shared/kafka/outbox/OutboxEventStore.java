@@ -41,31 +41,36 @@ public class OutboxEventStore {
     }
 
     public void insertPending(String eventId, String aggregateId, String correlationId, String eventType, String topic, String eventKey, String payload) {
-        this.jdbcTemplate.update(INSERT, eventId, aggregateId, correlationId, eventType, topic, eventKey, payload,
-                OutboxStatus.PENDING.name(), LocalDateTime.now());
+        String status = OutboxStatus.PENDING.name();
+        LocalDateTime createdAt = LocalDateTime.now();
+        this.jdbcTemplate.update(INSERT, eventId, aggregateId, correlationId, eventType, topic, eventKey, payload, status, createdAt);
     }
 
     // Debe llamarse dentro de una transacción: el bloqueo dura hasta el commit.
     public List<PendingOutboxEvent> lockPending(int batchSize) {
-        return this.jdbcTemplate.query(LOCK_PENDING,
-                (resultSet, rowNumber) -> new PendingOutboxEvent(
-                        resultSet.getString("event_id"),
-                        resultSet.getString("topic"),
-                        resultSet.getString("event_key"),
-                        resultSet.getString("payload")),
-                OutboxStatus.PENDING.name(), batchSize);
+        String status = OutboxStatus.PENDING.name();
+        return this.jdbcTemplate.query(LOCK_PENDING, (resultSet, rowNumber) -> new PendingOutboxEvent(
+                resultSet.getString("event_id"),
+                resultSet.getString("topic"),
+                resultSet.getString("event_key"),
+                resultSet.getString("payload")), status, batchSize);
     }
 
     public void markPublished(String eventId) {
-        this.jdbcTemplate.update(MARK_PUBLISHED, OutboxStatus.PUBLISHED.name(), LocalDateTime.now(), eventId);
+        String status = OutboxStatus.PUBLISHED.name();
+        LocalDateTime publishedAt = LocalDateTime.now();
+        this.jdbcTemplate.update(MARK_PUBLISHED, status, publishedAt, eventId);
     }
 
     public void registerFailedAttempt(String eventId, Exception cause) {
-        this.jdbcTemplate.update(REGISTER_FAILED_ATTEMPT, describe(cause), eventId);
+        String lastError = describe(cause);
+        this.jdbcTemplate.update(REGISTER_FAILED_ATTEMPT, lastError, eventId);
     }
 
     private static String describe(Exception cause) {
         String message = cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
-        return message.substring(0, Math.min(message.length(), MAX_ERROR_LENGTH));
+        int messageLength = message.length();
+        int length = Math.min(messageLength, MAX_ERROR_LENGTH);
+        return message.substring(0, length);
     }
 }

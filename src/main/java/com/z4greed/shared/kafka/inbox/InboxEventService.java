@@ -22,18 +22,18 @@ public class InboxEventService {
     }
 
     public boolean wasAlreadyProcessed(String eventId) {
-        return Boolean.TRUE.equals(this.jdbcTemplate.queryForObject(EXISTS, Boolean.class, eventId));
+        Boolean exists = this.jdbcTemplate.queryForObject(EXISTS, Boolean.class, eventId);
+        return Boolean.TRUE.equals(exists);
     }
 
     public void register(IntegrationEventDto event, String sourceTopic) {
-        this.jdbcTemplate.update(INSERT,
-                event.eventId(),
-                event.eventType(),
-                event.aggregateId(),
-                event.correlationId(),
-                event.previousEventId(),
-                event.producer(),
-                sourceTopic,
-                LocalDateTime.now());
+        String eventId = event.eventId();
+        String eventType = event.eventType();
+        String aggregateId = event.aggregateId();
+        String correlationId = event.correlationId();
+        String previousEventId = event.previousEventId();
+        String producer = event.producer();
+        LocalDateTime processedAt = LocalDateTime.now();
+        this.jdbcTemplate.update(INSERT, eventId, eventType, aggregateId, correlationId, previousEventId, producer, sourceTopic, processedAt);
     }
 }
